@@ -2,6 +2,12 @@
 
 All notable changes to Tela will be documented here.
 
+## [Unreleased]
+
+### Fixed
+- `compile-all --global` no longer emits ES `import`/`export` for cross-file component references — classic `<script>` tag usage (the documented `--global` path) previously threw `SyntaxError: Cannot use import statement outside a module` and silently broke the whole parent file ([#1](https://github.com/tela-lang/tela/issues/1))
+- `content:` strings containing `\n` (or other control characters) now re-escape correctly when compiled, instead of emitting a literal unescaped newline inside a quoted JS string literal, which was a syntax error at runtime ([#2](https://github.com/tela-lang/tela/issues/2))
+
 ## [0.1.1] — 2026-03-09
 
 ### Added

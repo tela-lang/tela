@@ -13,7 +13,7 @@ const command = args[0];
 function compileFile(absolutePath, useGlobal) {
   const source = fs.readFileSync(absolutePath, 'utf8');
   const compiler = new Compiler();
-  let { js, css } = compiler.compile(source);
+  let { js, css } = compiler.compile(source, { global: useGlobal });
 
   if (useGlobal) {
     const names = [];
