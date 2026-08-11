@@ -11,9 +11,12 @@ class Compiler {
     this.propDefaults = new Map();
     this.cssRules = [];
     this.uniqueIdCounter = 0;
+    this.global = false;
   }
 
-  compile(source) {
+  compile(source, options = {}) {
+    this.global = !!options.global;
+
     let ast;
     try {
       const parser = new Parser(source);
@@ -47,7 +50,10 @@ class Compiler {
       }
     }
 
-    const importLines = (ast.imports || []).map(imp => {
+    // In --global mode, output is loaded via classic (non-module) <script> tags, which
+    // cannot use ES import/export. Sibling components already share top-level scope
+    // there, so cross-file references just resolve as bare identifiers instead.
+    const importLines = this.global ? '' : (ast.imports || []).map(imp => {
       const jsPath = imp.path.replace(/\.tela$/, '.js');
       return `import { ${imp.name} } from '${jsPath}';`;
     }).join('\n');
@@ -70,13 +76,13 @@ class Compiler {
   compileEnum(enumDecl) {
     const entries = enumDecl.values.map(v => `${v}: '${v}'`).join(', ');
     const decl = `const ${enumDecl.name} = Object.freeze({ ${entries} });`;
-    return enumDecl.exported ? `export ${decl}` : decl;
+    return enumDecl.exported && !this.global ? `export ${decl}` : decl;
   }
 
   compileModel(modelDecl) {
     const fields = modelDecl.fields.map(f => `${f.name}: data.${f.name}`).join(', ');
     const decl = `const ${modelDecl.name} = (data) => ({ ${fields} });`;
-    return modelDecl.exported ? `export ${decl}` : decl;
+    return modelDecl.exported && !this.global ? `export ${decl}` : decl;
   }
 
   compileStore(storeDecl) {
@@ -87,7 +93,7 @@ class Compiler {
       return `${f.name}: ${val}`;
     }).join(', ');
     const decl = `const ${storeDecl.name} = Tela.store('${storeDecl.name}', { ${fields} });`;
-    return storeDecl.exported ? `export ${decl}` : decl;
+    return storeDecl.exported && !this.global ? `export ${decl}` : decl;
   }
 
   compileComponent(component, knownStoreNames = new Set()) {
@@ -248,7 +254,7 @@ class Compiler {
       ? `${lifecyclePropsStr},`
       : '';
 
-    const exportKeyword = component.exported ? 'export ' : '';
+    const exportKeyword = component.exported && !this.global ? 'export ' : '';
 
     return `
 ${exportKeyword}const ${component.name} = Tela.defineComponent({
@@ -630,8 +636,9 @@ ${exportKeyword}const ${component.name} = Tela.defineComponent({
             // locals (loop vars, params) are already in JS scope — no transformation needed
             return `\`${val}\``;
           }
-          return `"${expr.value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
-
+          // JSON.stringify escapes backslashes, quotes, and control chars (\n, \r, \t, ...)
+          // consistently, producing a valid JS double-quoted string literal.
+          return JSON.stringify(expr.value);
         }
         if (expr.value === null) return 'null';
         return String(expr.value);

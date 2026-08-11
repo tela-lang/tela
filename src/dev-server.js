@@ -29,7 +29,7 @@ const MIME = {
 
 function compileTelaFile(absolutePath, useGlobal) {
   const source = fs.readFileSync(absolutePath, 'utf8');
-  let { js, css } = new Compiler().compile(source);
+  let { js, css } = new Compiler().compile(source, { global: useGlobal });
 
   if (useGlobal) {
     const names = [];
